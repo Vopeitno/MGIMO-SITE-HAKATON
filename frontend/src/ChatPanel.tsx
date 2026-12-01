@@ -32,7 +32,7 @@ export function ChatPanel({accountID,icons}: {accountID:string;icons:Icons}){
     const thread=useCachedQuery(endpoint?'chat-thread:'+endpoint:null,async()=>{
         if(!endpoint) return [];
         return (await allPages<Message>(endpoint+'/messages')).items;
-    });
+    },0,undefined,5000);
     const messages=thread.data;
     const updateInbox=inbox.update;
     const latest=messages?.at(-1)?.messageID;
@@ -133,7 +133,7 @@ export function ChatPanel({accountID,icons}: {accountID:string;icons:Icons}){
 
 function NewChatDialog({close,added}: {close:()=>void;added:(item:InboxItem)=>void}){
     const dialog=useRef<HTMLDialogElement>(null);
-    const contacts=useCachedQuery('chat-contacts',()=>allPages<Person>('/messages/contacts'));
+    const contacts=useCachedQuery('chat-contacts',()=>allPages<Person>('/messages/contacts'),0,undefined,5000);
     const [mode,setMode]=useState<'private'|'group'>('private');
     const [search,setSearch]=useState('');
     const [title,setTitle]=useState('');

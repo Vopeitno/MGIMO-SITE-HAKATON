@@ -5,10 +5,12 @@ import ts from 'typescript';
 
 const moduleURL = value => 'data:text/javascript;base64,' + Buffer.from(value).toString('base64');
 const authURL = moduleURL(`
-let notify;
+let notify, update;
 export const getDataContext=()=> 'local-student';
 export const onDataContextChange=fn=> {notify=fn};
+export const onDataWrite=fn=> {update=fn};
 export const clear=()=>notify();
+export const write=path=>update(path);
 `);
 const reactURL = import.meta.resolve('react');
 const source = readFileSync(new URL('./src/useCachedQuery.ts', import.meta.url), 'utf8')
@@ -16,7 +18,7 @@ const source = readFileSync(new URL('./src/useCachedQuery.ts', import.meta.url),
 const js = ts.transpileModule(source, {compilerOptions:{target:ts.ScriptTarget.ES2023,module:ts.ModuleKind.ESNext}}).outputText
     .replace(/from ['"]react['"]/, `from '${reactURL}'`).replace(/from ['"]\.\.\/api['"]/, `from '${authURL}'`);
 const {stateFor,revalidate} = await import(moduleURL(js));
-const {clear} = await import(authURL);
+const {clear,write} = await import(authURL);
 const deferred = () => {
     let resolve;
     const promise = new Promise(done => {resolve=done;});
@@ -48,4 +50,29 @@ test('Ответ от прежней сессии не восстанавлив�
     result.resolve({name:'Прежний аккаунт'});
     await pending;
     assert.deepEqual(stateFor(key),{data:null,ready:false,error:''});
+});
+
+test('Обычные данные не перезапрашиваются до истечения шести часов или изменения', async () => {
+    const key='student:today';
+    const ttl=6*60*60*1000;
+    const original=Date.now;
+    let now=100000, calls=0;
+    Date.now=()=>now;
+    try {
+        const load=()=>revalidate(key,async()=>++calls,'Ошибка',ttl);
+        await load();
+        now+=ttl-1;
+        await load();
+        write('/messages/conversations/example/read');
+        await load();
+        assert.equal(calls,1);
+        now++;
+        await load();
+        assert.equal(calls,2);
+        write('/notifications/example/read');
+        await load();
+        assert.equal(calls,3);
+    } finally {
+        Date.now=original;
+    }
 });

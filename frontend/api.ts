@@ -21,12 +21,17 @@ let generation = 0;
 let refreshing: Promise<User> | null = null;
 const listeners = new Set<() => void>();
 const dataListeners = new Set<() => void>();
+const writeListeners = new Set<(path: string) => void>();
 const readsInFlight = new Map<string, Promise<unknown>>();
 let dataContext = '';
 export const getDataContext = () => dataContext;
 export function onDataContextChange(listener: () => void) {
     dataListeners.add(listener);
     return () => {dataListeners.delete(listener);};
+}
+export function onDataWrite(listener: (path: string) => void) {
+    writeListeners.add(listener);
+    return () => {writeListeners.delete(listener);};
 }
 function setDataContext(user?: User) {
     const context = user ? `${generation}:${user.accountID}:${user.role}` : '';
@@ -113,7 +118,10 @@ export async function api<T>(path: string, method = 'GET', body?: unknown): Prom
         .then(result => result.status === 204 ? undefined as T : result.json() as Promise<T>);
     if (!read) {
         const result = await load;
-        if (method !== 'GET' && key.startsWith(dataContext + ':')) readsInFlight.clear();
+        if (method !== 'GET' && key.startsWith(dataContext + ':')) {
+            readsInFlight.clear();
+            writeListeners.forEach(listener => listener(path));
+        }
         return result;
     }
     readsInFlight.set(key, load);

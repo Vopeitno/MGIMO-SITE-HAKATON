@@ -4940,6 +4940,30 @@ paths:
       - TEACHER
       - DEAN
       - SUPPORT
+  /dashboard/today:
+    get:
+      tags: [Главная страница]
+      operationId: studentTodayGet
+      summary: Снимок главной страницы студента за московский день
+      parameters:
+      - name: date
+        in: query
+        required: true
+        schema: {type: string, format: date}
+      responses:
+        '200':
+          description: Расписание, успеваемость, заявки и дедлайны текущего студента
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentToday'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-roles: [STUDENT]
   /academic/exams:
     get:
       tags:
@@ -9612,6 +9636,62 @@ components:
       - total
       - limit
       - offset
+    StudentToday:
+      type: object
+      required: [user, groupNumber, hasUnread, lessons, nextLessons, courses, grades, appointments, deadlines]
+      properties:
+        user:
+          type: object
+          required: [accountID]
+          properties:
+            accountID: {type: string, format: uuid}
+        groupNumber: {type: integer, nullable: true}
+        hasUnread: {type: boolean}
+        lessons:
+          type: array
+          items:
+            $ref: '#/components/schemas/Lesson'
+        nextLessons:
+          type: array
+          items:
+            $ref: '#/components/schemas/Lesson'
+        courses:
+          type: array
+          items:
+            type: object
+            required: [courseID, title]
+            properties:
+              courseID: {type: string, format: uuid}
+              title: {type: string}
+        grades:
+          type: array
+          items:
+            type: object
+            required: [courseID, score, credit]
+            properties:
+              courseID: {type: string, format: uuid}
+              score: {type: integer, nullable: true}
+              credit: {type: boolean, nullable: true}
+        appointments:
+          type: array
+          items:
+            type: object
+            required: [appoinmentID, appointmentTitle, appointmentStatus, created_at]
+            properties:
+              appoinmentID: {type: string, format: uuid}
+              appointmentTitle: {type: string}
+              appointmentStatus: {type: string}
+              created_at: {type: string, format: date-time}
+        deadlines:
+          type: array
+          items:
+            type: object
+            required: [deadlineID, courseID, deadlineTitle, deadlineEndAt]
+            properties:
+              deadlineID: {type: integer}
+              courseID: {type: string, format: uuid}
+              deadlineTitle: {type: string}
+              deadlineEndAt: {type: string, format: date-time, nullable: true}
     Dashboard:
       type: object
       properties:

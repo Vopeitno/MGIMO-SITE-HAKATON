@@ -40,17 +40,13 @@ test('«Сегодня»: настоящий загрузчик получает
       replies.clear(); paths.clear();
       const user = await client.login(process.env[`DEMO_${key}_EMAIL`], process.env[`DEMO_${key}_PASSWORD`]);
       assert.equal(user.role, 'STUDENT');
-      const data = await loadTodayData();
-      assert.equal(data.summary.accountID, user.accountID);
-      const dashboard = replies.get('/api/v1/MGIMO/dashboard');
-      const profile = replies.get('/api/v1/MGIMO/profile/me');
-      const schedule = replies.get('/api/v1/MGIMO/schedule');
-      assert.equal(data.summary.groupLabel, `Группа ${profile.student.group.groupNumber}`);
-      assert.equal(data.lessons.length, schedule.lessons.length);
-      assert.deepEqual(data.requests.map(r => r.id), dashboard.appointments.map(r => r.appoinmentID));
-      assert.equal(data.courseCount, replies.get('/api/v1/MGIMO/academic/subjects').total);
+      const data = await loadTodayData('2026-11-30');
+      assert.equal(data.user.accountID, user.accountID);
+      assert.equal(replies.get('/api/v1/MGIMO/dashboard/today').user.accountID,user.accountID);
+      assert.ok(Array.isArray(data.lessons) && Array.isArray(data.appointments) && Array.isArray(data.courses));
       if (firstAccount) assert.notEqual(user.accountID, firstAccount); else firstAccount = user.accountID;
-      for (const suffix of ['/dashboard', '/schedule', '/academic/subjects', '/academic/grades', '/profile/me', '/notifications']) assert.ok(paths.has('/api/v1/MGIMO' + suffix), `Не запрошен ${suffix}`);
+      const reads=[...paths].filter(path=>!path.endsWith('/auth/login'));
+      assert.deepEqual(reads,['/api/v1/MGIMO/dashboard/today']);
       await client.logout();
     }
   } finally { globalThis.fetch = originalFetch; }

@@ -63,6 +63,7 @@ var contractRules = []contractRule{
 	{"GET", "/api/v1/MGIMO/faculty/teachers", []string{"DEAN"}},
 	{"GET", "/api/v1/MGIMO/buildings", []string{"STUDENT", "TEACHER", "SUPPORT", "DEAN"}},
 	{"GET", "/api/v1/MGIMO/dashboard", []string{"STUDENT", "TEACHER", "DEAN", "SUPPORT"}},
+	{"GET", "/api/v1/MGIMO/dashboard/today", []string{"STUDENT"}},
 	{"GET", "/api/v1/MGIMO/academic/exams", []string{"STUDENT", "TEACHER", "DEAN"}},
 	{"GET", "/api/v1/MGIMO/academic/exams/{examID}", []string{"STUDENT", "TEACHER", "DEAN"}},
 	{"GET", "/api/v1/MGIMO/academic/exams/{examID}/results", []string{"STUDENT", "TEACHER", "DEAN"}},

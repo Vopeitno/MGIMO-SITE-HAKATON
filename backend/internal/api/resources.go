@@ -274,6 +274,7 @@ func (s *Server) registerResources(mux *http.ServeMux) {
 	add("POST", "/sports/{sportID}/registrations", "STUDENT", s.resourceSportWrite)
 	add("DELETE", "/sports/{sportID}/registrations/me", "STUDENT", s.resourceSportWrite)
 	add("GET", "/dashboard", ordinary, s.resourceDashboard)
+	add("GET", "/dashboard/today", "STUDENT", s.resourceToday)
 	add("POST", "/admin/accounts", "ADMIN", s.resourceAccountWrite)
 	add("PATCH", "/admin/accounts/{accountID}", "ADMIN", s.resourceAccountWrite)
 }

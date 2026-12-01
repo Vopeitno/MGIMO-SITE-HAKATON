@@ -1,20 +1,38 @@
+import {useEffect, useMemo, useState} from 'react';
 import {useCachedQuery} from './useCachedQuery';
-import { allPages, api } from '../api';
-import { buildTodayModel, moscowDate } from './today-model';
-import type { ApiCourse, ApiDashboard, ApiGrade, ApiLesson, ApiNotification, ApiProfile } from './today-model';
+import {api} from '../api';
+import {buildTodayModel, moscowDate} from './today-model';
+import type {ApiCourse, ApiDashboard, ApiGrade, ApiLesson} from './today-model';
 
-export async function loadTodayData() {
-  const [dashboard, schedule, courses, grades, profile, notifications] = await Promise.all([
-    api<ApiDashboard>('/dashboard'),
-    api<{ lessons: ApiLesson[] }>(`/schedule?date=${moscowDate()}`),
-    allPages<ApiCourse>('/academic/subjects'),
-    allPages<ApiGrade>('/academic/grades'),
-    api<ApiProfile>('/profile/me'),
-    allPages<ApiNotification>('/notifications'),
-  ]);
-  return buildTodayModel(dashboard, schedule.lessons, courses.items, grades.items, new Date(), profile, notifications.items);
+type TodaySnapshot = ApiDashboard & {
+  lessons: ApiLesson[];
+  courses: ApiCourse[];
+  grades: ApiGrade[];
+  groupNumber: number | null;
+  hasUnread: boolean;
+};
+
+export function loadTodayData(date = moscowDate()) {
+  return api<TodaySnapshot>(`/dashboard/today?date=${date}`);
 }
 
 export function useTodayData() {
-  return useCachedQuery('today', () => loadTodayData(), 0);
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const update = () => setNow(new Date());
+    const timer = window.setInterval(update, 60000);
+    document.addEventListener('visibilitychange', update);
+    return () => {window.clearInterval(timer); document.removeEventListener('visibilitychange', update);};
+  }, []);
+  const date = moscowDate(now);
+  const query = useCachedQuery('today:' + date, () => loadTodayData(date));
+  const snapshot = query.data;
+  const data = useMemo(() => snapshot ? buildTodayModel({
+    ...snapshot,
+    nextLessons: [...snapshot.lessons, ...snapshot.nextLessons],
+    deadlines: snapshot.deadlines.filter(item => !item.deadlineEndAt || Date.parse(item.deadlineEndAt) >= now.getTime()),
+  }, snapshot.lessons, snapshot.courses, snapshot.grades, now,
+  snapshot.groupNumber === null ? undefined : {student: {group: {groupNumber: snapshot.groupNumber}}},
+  snapshot.hasUnread ? [{notificationReadAt: null}] : []) : null, [snapshot, now]);
+  return {...query, data};
 }

@@ -33,6 +33,7 @@ type Server struct {
 	Config          config.Config
 	mu              sync.Mutex
 	limits          map[string]bucket
+	requestLimiter  func(key string, limit int, now time.Time) bool
 	dummyHash       string
 	transcriptSlots chan struct{}
 }
@@ -72,11 +73,16 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 }
 
 func New(db *pgxpool.Pool, mongoDB *mongo.Database, c config.Config) (*Server, error) {
+	return NewWithRequestLimiter(db, mongoDB, c, nil)
+}
+
+// NewWithRequestLimiter lets CGI invocations share rate limits across processes.
+func NewWithRequestLimiter(db *pgxpool.Pool, mongoDB *mongo.Database, c config.Config, allow func(string, int, time.Time) bool) (*Server, error) {
 	h, e := password.Hash("invalid-account-constant-cost-verification")
 	if e != nil {
 		return nil, e
 	}
-	return &Server{DB: db, Mongo: mongoDB, Config: c, limits: map[string]bucket{}, dummyHash: h, transcriptSlots: make(chan struct{}, 2)}, nil
+	return &Server{DB: db, Mongo: mongoDB, Config: c, limits: map[string]bucket{}, requestLimiter: allow, dummyHash: h, transcriptSlots: make(chan struct{}, 2)}, nil
 }
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
@@ -159,17 +165,22 @@ func (s *Server) middleware(next http.Handler) http.Handler {
 	})
 }
 func (s *Server) rateAllowed(r *http.Request, auth bool) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	now := time.Now()
 	key := r.RemoteAddr
 	// Адрес прокси не берётся из недоверенных X-Forwarded-For.
 	if host, _, err := net.SplitHostPort(key); err == nil {
 		key = host
 	}
+	limit := 300
 	if auth {
 		key = "auth:" + key
+		limit = 20
 	}
+	if s.requestLimiter != nil {
+		return s.requestLimiter(key, limit, now)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if len(s.limits) > 10000 {
 		for k, v := range s.limits {
 			if now.After(v.until) {
@@ -186,9 +197,5 @@ func (s *Server) rateAllowed(r *http.Request, auth bool) bool {
 	}
 	b.count++
 	s.limits[key] = b
-	limit := 300
-	if auth {
-		limit = 20
-	}
 	return b.count <= limit
 }

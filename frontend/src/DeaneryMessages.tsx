@@ -16,11 +16,11 @@ export default function DeaneryMessages({accountID,staff=false,operator=false}:{
     if(staff)return inbox.filter(c=>c.person.role==='STUDENT').map(c=>({...c.person,conversationID:c.conversationID}));
     const people=await loadDeaneryContacts(operator);
     return people.map(p=>({...p,conversationID:inbox.find(c=>c.participants.includes(p.accountID))?.conversationID}));
- });
+ },0,undefined,5000);
  const contacts=contactsQuery.data??[];
  const selected=contacts.some(p=>p.accountID===preferred)?preferred:contacts[0]?.accountID??'';
  const conversationID=contacts.find(p=>p.accountID===selected)?.conversationID??'';
- const dialogQuery=useCachedQuery(conversationID?'deanery-dialog:'+conversationID:null,()=>loadDialog(conversationID));
+ const dialogQuery=useCachedQuery(conversationID?'deanery-dialog:'+conversationID:null,()=>loadDialog(conversationID),0,undefined,5000);
  const messages:ChatMessage[]=dialogQuery.data??[];
  const loading=!contactsQuery.ready&&!contactsQuery.error;
  const readError=contactsQuery.error||dialogQuery.error;
